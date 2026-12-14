@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { EXPLANATION_STYLES } from "@/lib/ai/prompts";
+import { providerFromEnv } from "@/lib/ai/providers";
+import { ndjsonResponse } from "@/lib/ai/streaming";
+import type { ModelProvider } from "@/lib/ai/types";
 import { LearningLevel, RequestedMode } from "@/lib/schema/node";
 
 /** Request bodies of the streaming API routes, checked on the server. */
@@ -53,4 +56,25 @@ export async function readBody<T extends z.ZodType>(
     };
   }
   return { ok: true, data: parsed.data };
+}
+
+/**
+ * Streams events from the app's provider. If the provider cannot be set up
+ * (for example, HIW_PROVIDER names one whose key is missing), the stream
+ * carries a readable error instead of failing with a bare 500.
+ */
+export function streamWithProvider(run: (provider: ModelProvider) => AsyncGenerator<unknown>): Response {
+  let provider: ModelProvider;
+  try {
+    provider = providerFromEnv();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[api] could not set up the model provider:", message);
+    return ndjsonResponse(
+      (async function* () {
+        yield { type: "error", kind: "config", message: `The server's model provider is not set up: ${message}` };
+      })(),
+    );
+  }
+  return ndjsonResponse(run(provider));
 }

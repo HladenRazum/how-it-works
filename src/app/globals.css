@@ -1,26 +1,96 @@
 @import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
 
+/* Design tokens from the MVP walkthrough: quiet canvas, blue for "you are here",
+   orange for "just arrived", the root as the one dark node. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0e1014);
+  --ink: light-dark(#15171c, #eceef2);
+  --mute: light-dark(#5a6070, #9ca3b2);
+  --line: light-dark(#e3e5ea, #272b34);
+  --line2: light-dark(#c9cdd6, #3a404c);
+  --panel: light-dark(#f4f5f8, #161920);
+  --card: light-dark(#ffffff, #1b1f27);
+  --acc: light-dark(#2340f5, #8392ff);
+  --accbg: light-dark(#eceffe, #1d2346);
+  --hot: light-dark(#ff5a2a, #ff7a52);
+  --hotbg: light-dark(#fff0ea, #3a1f16);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-panel: var(--panel);
+  --color-card: var(--card);
+  --color-acc: var(--acc);
+  --color-accbg: var(--accbg);
+  --color-hot: var(--hot);
+  --color-hotbg: var(--hotbg);
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-display: "Schibsted Grotesk", "Inter Variable", system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+/* Canvas: pale dotted field, nodes glide to their new place when the layout changes. */
+.hiw-flow {
+  --xy-background-color: var(--panel);
+  --xy-edge-stroke: var(--line2);
+  --xy-edge-stroke-width: 1.6;
+  --xy-edge-label-background-color: var(--panel);
+  --xy-edge-label-color: var(--mute);
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--panel);
+  --xy-controls-button-color: var(--mute);
+  --xy-controls-button-border-color: var(--line);
+}
+.hiw-flow .react-flow__node {
+  transition: transform 350ms ease;
+}
+.hiw-flow .react-flow__edge-path {
+  transition: d 350ms ease;
+}
+.hiw-flow .react-flow__edge.on .react-flow__edge-path {
+  stroke: var(--acc);
+}
+.hiw-flow .react-flow__edge-text {
+  font-size: 11px;
+}
+.hiw-flow .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes hiw-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.typing::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 14px;
+  background: var(--acc);
+  vertical-align: -2px;
+  margin-left: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .typing::after {
+    animation: hiw-blink 1s steps(2) infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hiw-flow .react-flow__node,
+  .hiw-flow .react-flow__edge-path {
+    transition: none;
+  }
 }

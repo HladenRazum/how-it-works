@@ -1,0 +1,75 @@
+import { Tree } from "@/lib/schema/node";
+
+/**
+ * Local saving (spec 8.0). Each tree is one JSON document in localStorage,
+ * plus a small index for the home screen. Trees live only in this browser.
+ */
+
+const TREE_KEY = "hiw:tree:";
+const INDEX_KEY = "hiw:trees";
+
+export interface TreeSummary {
+  id: string;
+  topic: string;
+  title: string;
+  nodeCount: number;
+  updatedAt: string;
+}
+
+function readIndex(): TreeSummary[] {
+  try {
+    const raw = localStorage.getItem(INDEX_KEY);
+    const list = raw ? (JSON.parse(raw) as TreeSummary[]) : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeIndex(list: TreeSummary[]) {
+  localStorage.setItem(INDEX_KEY, JSON.stringify(list));
+}
+
+/** Most recently changed first. */
+export function listTrees(): TreeSummary[] {
+  return readIndex().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export function loadTree(id: string): Tree | null {
+  try {
+    const raw = localStorage.getItem(TREE_KEY + id);
+    if (!raw) return null;
+    const parsed = Tree.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      console.warn(`Saved tree ${id} is not valid`, parsed.error.issues);
+      return null;
+    }
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+/** Saves a tree. Returns false if the browser refused (for example, storage is full). */
+export function saveTree(tree: Tree): boolean {
+  try {
+    localStorage.setItem(TREE_KEY + tree.tree_id, JSON.stringify(tree));
+    const summary: TreeSummary = {
+      id: tree.tree_id,
+      topic: tree.topic,
+      title: tree.nodes[tree.root_id]?.title ?? tree.topic,
+      nodeCount: Object.keys(tree.nodes).length,
+      updatedAt: tree.updated_at,
+    };
+    writeIndex([summary, ...readIndex().filter((t) => t.id !== tree.tree_id)]);
+    return true;
+  } catch (err) {
+    console.warn("Could not save the tree", err);
+    return false;
+  }
+}
+
+export function deleteTree(id: string) {
+  localStorage.removeItem(TREE_KEY + id);
+  writeIndex(readIndex().filter((t) => t.id !== id));
+}

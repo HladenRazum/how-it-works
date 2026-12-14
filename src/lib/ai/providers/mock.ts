@@ -86,8 +86,9 @@ export class MockProvider implements ModelProvider {
       "the topic"
     )
       .trim()
-      .replace(/^how (does|do|is|are) /i, "")
-      .replace(/\?$/, "");
+      .replace(/^how (does|do|is|are|can) /i, "")
+      .replace(/\?$/, "")
+      .replace(/ (work|works)$/i, "");
     const short = subject.length > 40 ? `${subject.slice(0, 37)}...` : subject;
 
     switch (req.name) {
