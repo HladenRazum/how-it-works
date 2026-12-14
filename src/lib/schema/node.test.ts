@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toStrictJsonSchema } from "@/lib/ai/json-schema";
 import { MockProvider } from "@/lib/ai/providers/mock";
+import type { ModelProvider } from "@/lib/ai/types";
 import { expandNode, generateTree, ValidationError } from "@/lib/ai/operations";
 import { Expansion, ExpansionWire, RootGeneration, RootGenerationWire, Tree } from "@/lib/schema/node";
 import { addChildren, createTree, nodeContext } from "@/lib/tree";
@@ -63,12 +64,30 @@ describe("tree building", () => {
   });
 
   it("rejects an expansion whose mode differs from the requested one", async () => {
-    const provider = new MockProvider(); // mock always answers sub_parts
+    const mock = new MockProvider();
+    const provider: ModelProvider = {
+      id: "stub",
+      model: "stub",
+      generateStructured: async (req) => {
+        const res = await mock.generateStructured(req);
+        return { ...res, json: { ...(res.json as object), mode: "sub_parts" } };
+      },
+      streamStructured: (req) => mock.streamStructured(req),
+    };
     const root = await generateTree(provider, { topic: "t", level: "grown_up" });
     const tree = createTree("t", "grown_up", root.data, root.metadata);
     const ctx = nodeContext(tree, tree.nodes[tree.root_id].children[0], "grown_up");
     await expect(
       expandNode(provider, { context: ctx, level: "grown_up", mode: "mechanism" }),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("mock honours a requested mode", async () => {
+    const provider = new MockProvider();
+    const root = await generateTree(provider, { topic: "t", level: "grown_up" });
+    const tree = createTree("t", "grown_up", root.data, root.metadata);
+    const ctx = nodeContext(tree, tree.nodes[tree.root_id].children[0], "grown_up");
+    const exp = await expandNode(provider, { context: ctx, level: "grown_up", mode: "mechanism" });
+    expect(exp.data.mode).toBe("mechanism");
   });
 });

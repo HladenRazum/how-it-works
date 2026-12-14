@@ -37,6 +37,32 @@ export interface ModelProvider {
   readonly id: string;
   readonly model: string;
   generateStructured<T extends z.ZodType>(req: StructuredRequest<T>): Promise<StructuredResponse>;
+  /**
+   * Same request, streamed: yields the reply's JSON text in pieces as it is
+   * generated, then returns the complete response (parsed, not yet validated).
+   */
+  streamStructured<T extends z.ZodType>(
+    req: StructuredRequest<T>,
+  ): AsyncGenerator<string, StructuredResponse, void>;
+}
+
+/** Runs a streamed request to the end and returns only the final response. */
+export async function drainStream(
+  stream: AsyncGenerator<string, StructuredResponse, void>,
+): Promise<StructuredResponse> {
+  for (;;) {
+    const step = await stream.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** Parses the complete text of a structured reply. */
+export function parseReplyJson(text: string, provider: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (cause) {
+    throw new ProviderError("Reply was not valid JSON", provider, "invalid_json", { cause });
+  }
 }
 
 export class ProviderError extends Error {

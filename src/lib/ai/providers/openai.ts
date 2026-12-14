@@ -2,7 +2,9 @@ import OpenAI from "openai";
 import type { z } from "zod";
 import { toStrictJsonSchema } from "@/lib/ai/json-schema";
 import {
+  drainStream,
   type ModelProvider,
+  parseReplyJson,
   ProviderError,
   type StructuredRequest,
   type StructuredResponse,
@@ -30,9 +32,15 @@ export class OpenAIProvider implements ModelProvider {
     this.client = new OpenAI(options.apiKey ? { apiKey: options.apiKey } : {});
   }
 
-  async generateStructured<T extends z.ZodType>(req: StructuredRequest<T>): Promise<StructuredResponse> {
+  generateStructured<T extends z.ZodType>(req: StructuredRequest<T>): Promise<StructuredResponse> {
+    return drainStream(this.streamStructured(req));
+  }
+
+  async *streamStructured<T extends z.ZodType>(
+    req: StructuredRequest<T>,
+  ): AsyncGenerator<string, StructuredResponse, void> {
     const started = performance.now();
-    const response = await this.client.responses.create(
+    const stream = this.client.responses.stream(
       {
         model: this.model,
         instructions: req.system,
@@ -50,6 +58,10 @@ export class OpenAIProvider implements ModelProvider {
       },
       { signal: req.signal },
     );
+    for await (const event of stream) {
+      if (event.type === "response.output_text.delta") yield event.delta;
+    }
+    const response = await stream.finalResponse();
     const latencyMs = performance.now() - started;
 
     if (response.incomplete_details) {
@@ -65,14 +77,8 @@ export class OpenAIProvider implements ModelProvider {
     if (refusal) {
       throw new ProviderError("The model declined the request", this.id, "refusal");
     }
-    let json: unknown;
-    try {
-      json = JSON.parse(response.output_text);
-    } catch (cause) {
-      throw new ProviderError("Reply was not valid JSON", this.id, "invalid_json", { cause });
-    }
     return {
-      json,
+      json: parseReplyJson(response.output_text, this.id),
       latencyMs,
       model: response.model,
       usage: {

@@ -3,6 +3,7 @@
  *
  *   npm run lab -- --provider anthropic:claude-opus-5-5
  *   npm run lab -- --provider openai:gpt-6.2-sol --topics dns,inflation --levels grown_up
+ *   npm run lab -- --provider gemini:gemini-3.8-flash --topics dns --levels grown_up
  *   npm run lab -- --provider mock            (offline, no keys, no cost)
  *
  * For every topic and level: generate the root, then expand the fixed paths
