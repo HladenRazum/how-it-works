@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# allow the example env file
+!.env.example
+
+# prompt lab output (commit chosen baselines by hand if wanted)
+/lab/runs/
