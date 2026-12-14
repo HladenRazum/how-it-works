@@ -169,6 +169,8 @@ export const StoredNode = z.object({
   children: z.array(z.uuid()),
   /** Mode used to create this node's children, once expanded. */
   decomposition_mode: DecompositionMode.nullable(),
+  /** The model's one-sentence reason for that mode, shown in the side panel. */
+  decomposition_reason: z.string().optional(),
   generation_metadata: GenerationMetadata,
 });
 export type StoredNode = z.infer<typeof StoredNode>;

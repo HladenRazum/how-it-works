@@ -4,6 +4,7 @@ import {
   type GeneratedNode,
   type GenerationMetadata,
   type LearningLevel,
+  type LevelContent,
   type RootGeneration,
   type StoredNode,
   type Tree,
@@ -41,30 +42,53 @@ function toStoredNode(
   };
 }
 
+/** Starts a tree from a finished root node, before any children arrive. */
+export function createTreeFromRoot(
+  topic: string,
+  level: LearningLevel,
+  rootNode: GeneratedNode,
+  metadata: GenerationMetadata,
+  treeId: string = crypto.randomUUID(),
+): Tree {
+  const now = new Date().toISOString();
+  const root = toStoredNode(rootNode, null, level, metadata);
+  return {
+    schema_version: TREE_SCHEMA_VERSION,
+    tree_id: treeId,
+    topic,
+    learning_level: level,
+    root_id: root.node_id,
+    nodes: { [root.node_id]: root },
+    created_at: now,
+    updated_at: now,
+  };
+}
+
 export function createTree(
   topic: string,
   level: LearningLevel,
   generation: RootGeneration,
   metadata: GenerationMetadata,
 ): Tree {
-  const now = new Date().toISOString();
-  const root = toStoredNode(generation.root, null, level, metadata);
-  const nodes: Record<string, StoredNode> = { [root.node_id]: root };
-  for (const child of generation.children) {
-    const stored = toStoredNode(child, root, level, metadata);
-    nodes[stored.node_id] = stored;
-    root.children.push(stored.node_id);
-  }
-  return {
-    schema_version: TREE_SCHEMA_VERSION,
-    tree_id: crypto.randomUUID(),
-    topic,
-    learning_level: level,
-    root_id: root.node_id,
-    nodes,
-    created_at: now,
-    updated_at: now,
-  };
+  const tree = createTreeFromRoot(topic, level, generation.root, metadata);
+  for (const child of generation.children) addChild(tree, tree.root_id, child, metadata);
+  return tree;
+}
+
+/** Adds one generated child under a node (mutates the tree). Returns the new node. */
+export function addChild(
+  tree: Tree,
+  parentId: string,
+  generated: GeneratedNode,
+  metadata: GenerationMetadata,
+): StoredNode {
+  const parent = tree.nodes[parentId];
+  if (!parent) throw new Error(`Unknown node ${parentId}`);
+  const stored = toStoredNode(generated, parent, metadata.learning_level, metadata);
+  tree.nodes[stored.node_id] = stored;
+  parent.children.push(stored.node_id);
+  tree.updated_at = new Date().toISOString();
+  return stored;
 }
 
 /** Adds an expansion's children under a node. Returns the new child ids. */
@@ -74,18 +98,38 @@ export function addChildren(
   expansion: Expansion,
   metadata: GenerationMetadata,
 ): string[] {
-  const parent = tree.nodes[parentId];
-  if (!parent) throw new Error(`Unknown node ${parentId}`);
-  const ids: string[] = [];
-  for (const child of expansion.children) {
-    const stored = toStoredNode(child, parent, metadata.learning_level, metadata);
-    tree.nodes[stored.node_id] = stored;
-    parent.children.push(stored.node_id);
-    ids.push(stored.node_id);
-  }
-  parent.decomposition_mode = expansion.mode as DecompositionMode;
-  tree.updated_at = new Date().toISOString();
+  const ids = expansion.children.map((child) => addChild(tree, parentId, child, metadata).node_id);
+  tree.nodes[parentId].decomposition_mode = expansion.mode as DecompositionMode;
   return ids;
+}
+
+/** All descendants of a node, depth first, not including the node itself. */
+export function descendants(tree: Tree, nodeId: string): string[] {
+  const out: string[] = [];
+  const walk = (id: string) => {
+    for (const child of tree.nodes[id]?.children ?? []) {
+      out.push(child);
+      walk(child);
+    }
+  };
+  walk(nodeId);
+  return out;
+}
+
+/** Removes a node's children and everything under them (mutates the tree). */
+export function removeChildren(tree: Tree, nodeId: string): void {
+  for (const id of descendants(tree, nodeId)) delete tree.nodes[id];
+  const node = tree.nodes[nodeId];
+  node.children = [];
+  node.decomposition_mode = null;
+  delete node.decomposition_reason;
+  tree.updated_at = new Date().toISOString();
+}
+
+/** Stores a node's text for one learning level (mutates the tree). */
+export function setContent(tree: Tree, nodeId: string, level: LearningLevel, content: LevelContent): void {
+  tree.nodes[nodeId].content[level] = content;
+  tree.updated_at = new Date().toISOString();
 }
 
 export function ancestorPath(tree: Tree, nodeId: string): StoredNode[] {

@@ -2,7 +2,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 import { toStrictJsonSchema } from "@/lib/ai/json-schema";
 import {
+  drainStream,
   type ModelProvider,
+  parseReplyJson,
   ProviderError,
   type StructuredRequest,
   type StructuredResponse,
@@ -37,7 +39,13 @@ export class AnthropicProvider implements ModelProvider {
     this.client = new Anthropic(options.apiKey ? { apiKey: options.apiKey } : {});
   }
 
-  async generateStructured<T extends z.ZodType>(req: StructuredRequest<T>): Promise<StructuredResponse> {
+  generateStructured<T extends z.ZodType>(req: StructuredRequest<T>): Promise<StructuredResponse> {
+    return drainStream(this.streamStructured(req));
+  }
+
+  async *streamStructured<T extends z.ZodType>(
+    req: StructuredRequest<T>,
+  ): AsyncGenerator<string, StructuredResponse, void> {
     const started = performance.now();
     const stream = this.client.messages.stream(
       {
@@ -52,6 +60,11 @@ export class AnthropicProvider implements ModelProvider {
       },
       { signal: req.signal },
     );
+    for await (const event of stream) {
+      if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+        yield event.delta.text;
+      }
+    }
     const message = await stream.finalMessage();
     const latencyMs = performance.now() - started;
 
@@ -65,14 +78,8 @@ export class AnthropicProvider implements ModelProvider {
       .filter((block) => block.type === "text")
       .map((block) => block.text)
       .join("");
-    let json: unknown;
-    try {
-      json = JSON.parse(text);
-    } catch (cause) {
-      throw new ProviderError("Reply was not valid JSON", this.id, "invalid_json", { cause });
-    }
     return {
-      json,
+      json: parseReplyJson(text, this.id),
       latencyMs,
       model: message.model,
       usage: {
