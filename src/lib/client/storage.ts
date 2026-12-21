@@ -71,5 +71,32 @@ export function saveTree(tree: Tree): boolean {
 
 export function deleteTree(id: string) {
   localStorage.removeItem(TREE_KEY + id);
+  for (const d of ["LR", "TB"]) localStorage.removeItem(`hiw:moves:${id}:${d}`);
   writeIndex(readIndex().filter((t) => t.id !== id));
+}
+
+const MOVES_KEY = "hiw:moves:";
+
+/** How far the user has dragged each node away from its automatic position, keyed by node id. */
+export type Moves = Record<string, { x: number; y: number }>;
+
+/** Dragged positions are kept per layout direction, since a move in one direction means nothing in the other. */
+export function loadMoves(treeId: string, direction: string): Moves {
+  try {
+    const raw = localStorage.getItem(`${MOVES_KEY}${treeId}:${direction}`);
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? (parsed as Moves) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveMoves(treeId: string, direction: string, moves: Moves) {
+  try {
+    const key = `${MOVES_KEY}${treeId}:${direction}`;
+    if (Object.keys(moves).length) localStorage.setItem(key, JSON.stringify(moves));
+    else localStorage.removeItem(key);
+  } catch {
+    // Losing a dragged position is harmless; the automatic layout still works.
+  }
 }
