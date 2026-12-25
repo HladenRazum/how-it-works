@@ -5,11 +5,12 @@ import {
   BackgroundVariant,
   Controls,
   type Edge,
+  type OnNodesChange,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type CardNode, NodeCard } from "@/components/NodeCard";
 
 const nodeTypes = { card: NodeCard };
@@ -33,6 +34,22 @@ interface CanvasProps {
 function Flow({ nodes, edges, onSelect, onMove, fit }: CanvasProps) {
   const flow = useReactFlow();
   const [dragging, setDragging] = useState(false);
+  // The nodes are rebuilt on every change (and on every step of a drag), so React Flow would forget each card's
+  // measured size and hide it until it is measured again, which flickers and breaks dragging. Keep the sizes here.
+  const [sizes, setSizes] = useState<Record<string, { width: number; height: number }>>({});
+  const measuredNodes = useMemo(
+    () => nodes.map((n) => (sizes[n.id] ? { ...n, measured: sizes[n.id] } : n)),
+    [nodes, sizes],
+  );
+  const onNodesChange: OnNodesChange<CardNode> = (changes) => {
+    const next: Record<string, { width: number; height: number }> = {};
+    for (const c of changes) {
+      if (c.type !== "dimensions" || !c.dimensions) continue;
+      const old = sizes[c.id];
+      if (old?.width !== c.dimensions.width || old?.height !== c.dimensions.height) next[c.id] = c.dimensions;
+    }
+    if (Object.keys(next).length) setSizes((s) => ({ ...s, ...next }));
+  };
 
   // The positions are controlled from outside, so turn a drag into a move of the dragged node's branch.
   const drag = (node: CardNode) => {
@@ -60,8 +77,9 @@ function Flow({ nodes, edges, onSelect, onMove, fit }: CanvasProps) {
   return (
     <ReactFlow
       className={`hiw-flow${dragging ? " is-dragging" : ""}`}
-      nodes={nodes}
+      nodes={measuredNodes}
       edges={edges}
+      onNodesChange={onNodesChange}
       nodeTypes={nodeTypes}
       nodesDraggable
       onNodeDragStart={() => setDragging(true)}
