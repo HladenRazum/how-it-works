@@ -9,7 +9,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { type CardNode, NodeCard } from "@/components/NodeCard";
 
 const nodeTypes = { card: NodeCard };
@@ -21,18 +21,27 @@ export interface FitRequest {
   ids: string[];
 }
 
-function Flow({
-  nodes,
-  edges,
-  onSelect,
-  fit,
-}: {
+interface CanvasProps {
   nodes: CardNode[];
   edges: Edge[];
   onSelect: (id: string) => void;
+  /** Called while a node is dragged, with how far it moved since the last call. Its branch moves with it. */
+  onMove: (id: string, dx: number, dy: number) => void;
   fit: FitRequest;
-}) {
+}
+
+function Flow({ nodes, edges, onSelect, onMove, fit }: CanvasProps) {
   const flow = useReactFlow();
+  const [dragging, setDragging] = useState(false);
+
+  // The positions are controlled from outside, so turn a drag into a move of the dragged node's branch.
+  const drag = (node: CardNode) => {
+    const current = nodes.find((n) => n.id === node.id);
+    if (!current) return;
+    const dx = node.position.x - current.position.x;
+    const dy = node.position.y - current.position.y;
+    if (dx || dy) onMove(node.id, dx, dy);
+  };
 
   useEffect(() => {
     // Wait a frame so newly added nodes are measured before fitting.
@@ -50,11 +59,17 @@ function Flow({
 
   return (
     <ReactFlow
-      className="hiw-flow"
+      className={`hiw-flow${dragging ? " is-dragging" : ""}`}
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}
-      nodesDraggable={false}
+      nodesDraggable
+      onNodeDragStart={() => setDragging(true)}
+      onNodeDrag={(_, node) => drag(node)}
+      onNodeDragStop={(_, node) => {
+        drag(node);
+        setDragging(false);
+      }}
       nodesConnectable={false}
       elementsSelectable={false}
       edgesFocusable={false}
@@ -72,13 +87,8 @@ function Flow({
   );
 }
 
-/** The interactive canvas (spec 6.2): pan, zoom, select, collapse, auto layout. */
-export function TreeCanvas(props: {
-  nodes: CardNode[];
-  edges: Edge[];
-  onSelect: (id: string) => void;
-  fit: FitRequest;
-}) {
+/** The interactive canvas (spec 6.2): pan, zoom, select, collapse, auto layout, and dragging branches. */
+export function TreeCanvas(props: CanvasProps) {
   return (
     <ReactFlowProvider>
       <Flow {...props} />

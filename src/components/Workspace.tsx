@@ -1,7 +1,7 @@
 "use client";
 
 import type { Edge } from "@xyflow/react";
-import { ArrowDownUp, ArrowLeftRight, Loader2, Plus, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowDownUp, ArrowLeftRight, LayoutGrid, Loader2, Plus, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LevelSwitch } from "@/components/LevelSwitch";
@@ -12,7 +12,7 @@ import { type FitRequest, TreeCanvas } from "@/components/TreeCanvas";
 import type { ChildPreview, ExpandEvent, ExplainEvent, TreeEvent } from "@/lib/ai/events";
 import { type Direction, layoutTree } from "@/lib/client/layout";
 import { postStream } from "@/lib/client/ndjson";
-import { loadTree, saveTree } from "@/lib/client/storage";
+import { loadMoves, loadTree, type Moves, saveMoves, saveTree } from "@/lib/client/storage";
 import type {
   GeneratedNode,
   LearningLevel,
@@ -68,6 +68,8 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
   const [newIds, setNewIds] = useState<Set<string>>(new Set());
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [direction, setDirection] = useState<Direction>("LR");
+  /** Where the user dragged nodes, relative to the automatic layout. A node's move also carries its branch. */
+  const [moves, setMoves] = useState<Moves>(() => loadMoves(id, "LR"));
   const [fit, setFit] = useState<FitRequest>({ key: 0, ids: [] });
   const [undo, setUndo] = useState<{ tree: Tree; label: string } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -349,6 +351,30 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
       return next;
     });
 
+  const updateMoves = (next: Moves) => {
+    setMoves(next);
+    saveMoves(id, direction, next);
+  };
+
+  const moveBranch = useCallback(
+    (nodeId: string, dx: number, dy: number) => {
+      setMoves((m) => {
+        const prev = m[nodeId] ?? { x: 0, y: 0 };
+        const next = { ...m, [nodeId]: { x: prev.x + dx, y: prev.y + dy } };
+        saveMoves(id, direction, next);
+        return next;
+      });
+    },
+    [id, direction],
+  );
+
+  const changeDirection = () => {
+    const next = direction === "LR" ? "TB" : "LR";
+    setDirection(next);
+    setMoves(loadMoves(id, next));
+    refit();
+  };
+
   const changeLevel = (lvl: LearningLevel) => {
     if (!treeRef.current) return;
     mutate((t) => {
@@ -456,9 +482,27 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
     }
 
     const positions = layoutTree(cards, links, direction);
-    for (const c of cards) c.position = positions[c.id];
+    // A dragged node takes its whole branch along, so add up the moves of the node and everything above it.
+    const parentOf = new Map(links.map((l) => [l.target, l.source]));
+    const shift = new Map<string, { x: number; y: number }>();
+    const shiftOf = (nodeId: string): { x: number; y: number } => {
+      const known = shift.get(nodeId);
+      if (known) return known;
+      const parent = parentOf.get(nodeId);
+      const above = parent ? shiftOf(parent) : { x: 0, y: 0 };
+      const own = moves[nodeId];
+      const total = own ? { x: above.x + own.x, y: above.y + own.y } : above;
+      shift.set(nodeId, total);
+      return total;
+    };
+    for (const c of cards) {
+      const s = shiftOf(c.id);
+      c.position = { x: positions[c.id].x + s.x, y: positions[c.id].y + s.y };
+      // Placeholders for children still arriving follow their parent but can't be picked up.
+      if (c.data.state === "ghost" || c.data.state === "streaming") c.draggable = false;
+    }
     return { nodes: cards, edges: links };
-  }, [tree, job, draftRoot, selectedId, newIds, collapsed, direction, level, topic]);
+  }, [tree, job, draftRoot, selectedId, newIds, collapsed, direction, moves, level, topic]);
 
   // --- render ----------------------------------------------------------------------------
 
@@ -517,12 +561,23 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
         <div className="hidden md:block">
           <LevelSwitch value={level} onChange={changeLevel} disabled={!tree} />
         </div>
+        {Object.keys(moves).length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              updateMoves({});
+              refit();
+            }}
+            title="Put every node back in its automatic place"
+            aria-label="Tidy up layout"
+            className="hidden h-8 w-8 place-items-center rounded-[9px] border border-line2 bg-card text-mute hover:text-ink md:grid"
+          >
+            <LayoutGrid className="h-4 w-4" />
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => {
-            setDirection((d) => (d === "LR" ? "TB" : "LR"));
-            refit();
-          }}
+          onClick={changeDirection}
           title={direction === "LR" ? "Lay out top to bottom" : "Lay out left to right"}
           aria-label="Change layout direction"
           className="hidden h-8 w-8 place-items-center rounded-[9px] border border-line2 bg-card text-mute hover:text-ink md:grid"
@@ -540,7 +595,7 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
 
       <div className="grid min-h-0 grid-cols-1 md:grid-cols-[1fr_380px]">
         <div className="relative hidden min-h-0 bg-panel md:block">
-          <TreeCanvas nodes={nodes} edges={edges} onSelect={select} fit={fit} />
+          <TreeCanvas nodes={nodes} edges={edges} onSelect={select} onMove={moveBranch} fit={fit} />
           {(job || undo || saveFailed) && (
             <div className="absolute bottom-3.5 left-4 flex flex-col items-start gap-2">
               {saveFailed && (
