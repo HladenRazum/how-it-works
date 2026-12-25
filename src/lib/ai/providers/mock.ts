@@ -63,6 +63,22 @@ export class MockProvider implements ModelProvider {
     };
   }
 
+  private visuals(subject: string) {
+    return {
+      diagram: {
+        caption: `Mock diagram of ${subject}.`,
+        boxes: ["Input", subject, "Result", "Feedback"],
+        arrows: [
+          { from: "Input", to: subject, label: "goes into" },
+          { from: subject, to: "Result", label: "produces" },
+          { from: "Result", to: "Feedback", label: "" },
+          { from: "Feedback", to: subject, label: "adjusts" },
+        ],
+      },
+      image_search: subject,
+    };
+  }
+
   private node(title: string, voice: { tag: string; tone: string }, relationship = "includes") {
     return {
       title,
@@ -72,6 +88,7 @@ export class MockProvider implements ModelProvider {
       explanation: `This is mock text for ${title}, written for the ${voice.tag} level. ${voice.tone} Add an API key to see real explanations.`,
       analogy: `${title} is a bit like a placeholder in a draft.`,
       examples: [`An example of ${title}`],
+      ...this.visuals(title),
       inputs: [],
       outputs: [],
     };
@@ -116,6 +133,7 @@ export class MockProvider implements ModelProvider {
           explanation: `Mock explanation of ${short} for the ${voice.tag} level. ${voice.tone}`,
           analogy: "Mock analogy.",
           examples: ["Mock example"],
+          ...this.visuals(short),
         };
       case "judge_scores":
         return {

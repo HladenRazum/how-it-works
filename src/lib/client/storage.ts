@@ -75,6 +75,34 @@ export function deleteTree(id: string) {
   writeIndex(readIndex().filter((t) => t.id !== id));
 }
 
+const DRAWER_KEY = "hiw:drawer";
+
+/** Where the side panel sits and how wide it is, shared by all trees. */
+export interface DrawerSettings {
+  side: "left" | "right";
+  width: number;
+}
+
+export function loadDrawer(): DrawerSettings {
+  const settings: DrawerSettings = { side: "right", width: 380 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAWER_KEY) ?? "{}") as Partial<DrawerSettings> | null;
+    if (saved?.side === "left") settings.side = "left";
+    if (typeof saved?.width === "number") settings.width = saved.width;
+  } catch {
+    // Unreadable settings: use the defaults.
+  }
+  return settings;
+}
+
+export function saveDrawer(settings: DrawerSettings) {
+  try {
+    localStorage.setItem(DRAWER_KEY, JSON.stringify(settings));
+  } catch {
+    // The panel still moves; it just won't be remembered after a refresh.
+  }
+}
+
 const MOVES_KEY = "hiw:moves:";
 
 /** How far the user has dragged each node away from its automatic position, keyed by node id. */

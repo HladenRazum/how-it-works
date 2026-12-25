@@ -2,7 +2,9 @@
 
 import { Check, ChevronDown, ChevronRight, Globe, Loader2, RefreshCw, Split, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Diagram } from "@/components/Diagram";
 import { LevelSwitch } from "@/components/LevelSwitch";
+import { TopicImage } from "@/components/TopicImage";
 import { MODE_LABELS, MODE_OPTIONS } from "@/lib/client/labels";
 import {
   LEARNING_LEVEL_LABELS,
@@ -79,7 +81,7 @@ export function SidePanel(props: Props) {
   const chosenByAI = !requested || requested === "auto";
 
   return (
-    <aside className="flex min-h-0 flex-col border-l border-line bg-card">
+    <aside className="flex min-h-0 flex-1 flex-col bg-card">
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pb-3 pt-[18px]">
         <div className="text-xs text-mute">
           {path.length ? (
@@ -159,6 +161,9 @@ export function SidePanel(props: Props) {
               <p className={`whitespace-pre-line ${typingField === "explanation" ? "typing" : ""}`}>{text.explanation}</p>
             </Block>
           )}
+          {/* Visuals wait until the text is complete, so they don't jump around while it streams in. */}
+          {!streaming && <Diagram data={text?.diagram} />}
+          {!streaming && text?.image_search && <TopicImage key={text.image_search} search={text.image_search} />}
           {text?.analogy && (
             <Block label="Analogy" tinted>
               <p className={typingField === "analogy" ? "typing" : ""}>{text.analogy}</p>

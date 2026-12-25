@@ -32,6 +32,8 @@ function toStoredNode(
         explanation: generated.explanation,
         analogy: generated.analogy,
         examples: generated.examples,
+        diagram: generated.diagram,
+        image_search: generated.image_search,
       },
     },
     inputs: generated.inputs,

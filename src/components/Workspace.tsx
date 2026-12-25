@@ -1,9 +1,10 @@
 "use client";
 
 import type { Edge } from "@xyflow/react";
-import { ArrowDownUp, ArrowLeftRight, LayoutGrid, Loader2, Plus, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
+import { ArrowDownUp, ArrowLeftRight, LayoutGrid, Loader2, PanelLeft, PanelRight, Plus, RotateCcw, Square, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Drawer } from "@/components/Drawer";
 import { LevelSwitch } from "@/components/LevelSwitch";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/Logo";
@@ -13,7 +14,16 @@ import { type FitRequest, TreeCanvas } from "@/components/TreeCanvas";
 import type { ChildPreview, ExpandEvent, ExplainEvent, TreeEvent } from "@/lib/ai/events";
 import { type Direction, layoutTree } from "@/lib/client/layout";
 import { postStream } from "@/lib/client/ndjson";
-import { loadMoves, loadTree, type Moves, saveMoves, saveTree } from "@/lib/client/storage";
+import {
+  type DrawerSettings,
+  loadDrawer,
+  loadMoves,
+  loadTree,
+  type Moves,
+  saveDrawer,
+  saveMoves,
+  saveTree,
+} from "@/lib/client/storage";
 import type {
   GeneratedNode,
   LearningLevel,
@@ -71,6 +81,7 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
   const [direction, setDirection] = useState<Direction>("LR");
   /** Where the user dragged nodes, relative to the automatic layout. A node's move also carries its branch. */
   const [moves, setMoves] = useState<Moves>(() => loadMoves(id, "LR"));
+  const [drawer, setDrawer] = useState<DrawerSettings>(loadDrawer);
   const [fit, setFit] = useState<FitRequest>({ key: 0, ids: [] });
   const [undo, setUndo] = useState<{ tree: Tree; label: string } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -376,6 +387,16 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
     refit();
   };
 
+  const changeDrawer = (next: DrawerSettings) => {
+    setDrawer(next);
+    saveDrawer(next);
+  };
+
+  const switchDrawerSide = () => {
+    changeDrawer({ ...drawer, side: drawer.side === "right" ? "left" : "right" });
+    refit();
+  };
+
   const changeLevel = (lvl: LearningLevel) => {
     if (!treeRef.current) return;
     mutate((t) => {
@@ -585,6 +606,15 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
         >
           {direction === "LR" ? <ArrowDownUp className="h-4 w-4" /> : <ArrowLeftRight className="h-4 w-4" />}
         </button>
+        <button
+          type="button"
+          onClick={switchDrawerSide}
+          title={drawer.side === "right" ? "Move the explanation to the left" : "Move the explanation to the right"}
+          aria-label="Move the explanation to the other side"
+          className="hidden h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-line2 bg-card text-mute hover:text-ink md:grid"
+        >
+          {drawer.side === "right" ? <PanelLeft className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
+        </button>
         <ThemeToggle />
         <Link
           href="/"
@@ -595,7 +625,14 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
         </Link>
       </header>
 
-      <div className="grid min-h-0 grid-cols-1 md:grid-cols-[1fr_380px]">
+      <div
+        className={`grid min-h-0 grid-cols-1 ${
+          drawer.side === "right"
+            ? "md:grid-cols-[minmax(0,1fr)_min(var(--drawer-width),60vw)]"
+            : "md:grid-cols-[min(var(--drawer-width),60vw)_minmax(0,1fr)]"
+        }`}
+        style={{ "--drawer-width": `${drawer.width}px` } as React.CSSProperties}
+      >
         <div className="relative hidden min-h-0 bg-panel md:block">
           <TreeCanvas nodes={nodes} edges={edges} onSelect={select} onMove={moveBranch} fit={fit} />
           {(job || undo || saveFailed) && (
@@ -652,51 +689,53 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
           )}
         </div>
 
-        {selected && tree ? (
-          <SidePanel
-            key={selected.node_id}
-            tree={tree}
-            node={selected}
-            level={level}
-            onLevelChange={changeLevel}
-            explain={explain?.nodeId === selected.node_id ? explain : null}
-            busy={job?.status === "running"}
-            busyHere={job?.status === "running" && job.nodeId === selected.node_id}
-            jobError={job?.status === "error" && job.nodeId === selected.node_id ? job : null}
-            onSelect={select}
-            onBreakDown={(mode) => void expand(selected.node_id, mode)}
-            onRegenerateChildren={() => void expand(selected.node_id, selected.decomposition_mode ?? "auto", { replace: true })}
-            onRegenerateExplanation={() => void runExplain(selected.node_id, level, { replace: true })}
-            onCancel={cancel}
-          />
-        ) : (
-          <aside className="flex flex-col gap-3 border-l border-line bg-card px-5 py-[18px]">
-            <div className="text-xs text-mute">Your question: {topic}</div>
-            <h2 className={`font-display text-[22px] font-extrabold leading-tight ${draftRoot?.title ? "" : "text-mute"}`}>
-              {draftRoot?.title ?? "Mapping your question…"}
-            </h2>
-            {draftRoot?.summary && <p className="text-sm font-medium">{draftRoot.summary}</p>}
-            {job?.status === "error" ? (
-              <div className="rounded-[10px] bg-hotbg px-3 py-2.5 text-hot">
-                {job.error}{" "}
-                {job.retry && (
-                  <button type="button" onClick={job.retry} className="font-semibold underline">
-                    Try again
-                  </button>
-                )}
-              </div>
-            ) : draftRoot?.explanation ? (
-              <div>
-                <small className="mb-0.5 block text-[11px] font-semibold text-mute">Explanation</small>
-                <p className="typing">{draftRoot.explanation}</p>
-              </div>
-            ) : (
-              <p className="flex items-center gap-2 text-mute">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Thinking about how to split this up…
-              </p>
-            )}
-          </aside>
-        )}
+        <Drawer settings={drawer} onChange={changeDrawer}>
+          {selected && tree ? (
+            <SidePanel
+              key={selected.node_id}
+              tree={tree}
+              node={selected}
+              level={level}
+              onLevelChange={changeLevel}
+              explain={explain?.nodeId === selected.node_id ? explain : null}
+              busy={job?.status === "running"}
+              busyHere={job?.status === "running" && job.nodeId === selected.node_id}
+              jobError={job?.status === "error" && job.nodeId === selected.node_id ? job : null}
+              onSelect={select}
+              onBreakDown={(mode) => void expand(selected.node_id, mode)}
+              onRegenerateChildren={() => void expand(selected.node_id, selected.decomposition_mode ?? "auto", { replace: true })}
+              onRegenerateExplanation={() => void runExplain(selected.node_id, level, { replace: true })}
+              onCancel={cancel}
+            />
+          ) : (
+            <aside className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-card px-5 py-[18px]">
+              <div className="text-xs text-mute">Your question: {topic}</div>
+              <h2 className={`font-display text-[22px] font-extrabold leading-tight ${draftRoot?.title ? "" : "text-mute"}`}>
+                {draftRoot?.title ?? "Mapping your question…"}
+              </h2>
+              {draftRoot?.summary && <p className="text-sm font-medium">{draftRoot.summary}</p>}
+              {job?.status === "error" ? (
+                <div className="rounded-[10px] bg-hotbg px-3 py-2.5 text-hot">
+                  {job.error}{" "}
+                  {job.retry && (
+                    <button type="button" onClick={job.retry} className="font-semibold underline">
+                      Try again
+                    </button>
+                  )}
+                </div>
+              ) : draftRoot?.explanation ? (
+                <div>
+                  <small className="mb-0.5 block text-[11px] font-semibold text-mute">Explanation</small>
+                  <p className="typing">{draftRoot.explanation}</p>
+                </div>
+              ) : (
+                <p className="flex items-center gap-2 text-mute">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Thinking about how to split this up…
+                </p>
+              )}
+            </aside>
+          )}
+        </Drawer>
       </div>
     </div>
   );

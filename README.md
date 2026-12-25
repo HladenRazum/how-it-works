@@ -68,6 +68,8 @@ Provider specs look like `anthropic`, `anthropic:claude-sonnet-5-5`, `openai:gpt
 - **Tree page** (`/tree/<id>`): the root and its children stream onto a React Flow canvas laid out with Dagre (left to right, or top to bottom with the arrows button). Click a node to read it in the side panel; click a node's count badge to collapse or expand its branch.
 - **Break it down**: the AI picks Parts or Steps; the arrow next to the button lets you force Parts, Steps or Prerequisites. Children stream in one by one and are marked "new" until opened. Stop cancels a running generation; what already arrived stays.
 - **Explain it**: switching level rewrites the selected node's text (streamed) without changing the tree. Other nodes are rewritten when you open them. Each level's text is cached on the node.
+- **Visuals**: explanations can include a small diagram (the AI describes boxes and arrows, the app draws them) and a picture from the best-matching Wikipedia article. The browser sends the search phrase to Wikipedia when a node is opened. Nodes made before this feature get visuals after "Regenerate explanation".
+- **Side panel**: drag its inner edge to resize it, or use the header button to move it to the other side. Both are remembered in this browser.
 - **Regenerate**: replace a node's explanation or its children. "Switch back" in the canvas restores the previous version (until the next change or a page reload).
 - **Saving**: every change is written to localStorage as it happens. Below 768px wide the canvas is replaced by the side panel's list of children.
 

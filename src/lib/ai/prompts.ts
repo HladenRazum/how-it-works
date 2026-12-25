@@ -11,7 +11,7 @@ import {
  * Prompts for tree generation. Bump PROMPT_VERSION on every change that could
  * alter output, so stored nodes and benchmark runs can be traced to a version.
  */
-export const PROMPT_VERSION = 1;
+export const PROMPT_VERSION = 2;
 
 const LEVEL_GUIDE: Record<LearningLevel, string> = {
   like_im_5: [
@@ -49,6 +49,8 @@ Fields of every node:
 - explanation: a fuller explanation, one or two short paragraphs.
 - analogy: an everyday comparison, or an empty string if no analogy helps.
 - examples: one to three concrete examples, or an empty list if none fit.
+- diagram: a small picture of boxes and arrows that shows how THIS concept works: a flow, a sequence, a loop, or cause and effect. boxes has 3 to 6 names of 1 to 4 words, in reading order. Each arrow's from and to must repeat a box name exactly, and its label is 1 to 3 words, or an empty string. caption is one short sentence on what to notice. The diagram must add something the text doesn't show at a glance, so do not just list the parts. If a diagram would not help, use an empty caption and empty lists.
+- image_search: the title of the English Wikipedia article most likely to have a photo or drawing of this concept, for example "Turbofan". Use an empty string for abstract concepts that have no useful picture.
 - inputs / outputs: what the concept receives and produces, only when that is natural (machines, processes). Otherwise empty lists.`;
 
 function levelBlock(level: LearningLevel): string {
@@ -161,7 +163,7 @@ const STYLE_GUIDE: Record<ExplanationStyle, string> = {
 export function explainSystemPrompt(level: LearningLevel, style: ExplanationStyle): string {
   return `${SHARED_RULES}
 
-Task: rewrite the explanation of one node without changing the tree. Return only summary, explanation, analogy and examples.
+Task: rewrite the explanation of one node without changing the tree. Return only summary, explanation, analogy, examples, diagram and image_search.
 Style: ${STYLE_GUIDE[style]}
 
 ${levelBlock(level)}`;

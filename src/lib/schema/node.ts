@@ -70,12 +70,27 @@ export const Relationship = z.object({
 });
 export type Relationship = z.infer<typeof Relationship>;
 
-/** Text that changes with the learning level (spec 3.7). */
+/** A small picture made of boxes and arrows. No boxes means no diagram. */
+export const Diagram = z.object({
+  caption: z.string(),
+  boxes: z.array(z.string()),
+  /** "from" and "to" are the names of boxes. */
+  arrows: z.array(z.object({ from: z.string(), to: z.string(), label: z.string() })),
+});
+export type Diagram = z.infer<typeof Diagram>;
+
+/**
+ * Text and visuals that change with the learning level (spec 3.7). The visuals are optional because
+ * trees saved before they existed don't have them; the model is still always asked for them.
+ */
 export const LevelContent = z.object({
   summary: z.string().min(1).max(400),
   explanation: z.string().min(1),
   analogy: z.string(),
   examples: z.array(z.string()),
+  diagram: Diagram.optional(),
+  /** What to look up on Wikipedia for a picture. Empty when no picture would help. */
+  image_search: z.string().optional(),
 });
 export type LevelContent = z.infer<typeof LevelContent>;
 
@@ -92,6 +107,8 @@ export const GeneratedNode = z.object({
   explanation: LevelContent.shape.explanation,
   analogy: LevelContent.shape.analogy,
   examples: LevelContent.shape.examples,
+  diagram: LevelContent.shape.diagram,
+  image_search: LevelContent.shape.image_search,
   /** What the concept receives. Empty when it does not apply. */
   inputs: z.array(z.string()),
   /** What the concept produces. Empty when it does not apply. */
