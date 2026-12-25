@@ -71,6 +71,7 @@ Provider specs look like `anthropic`, `anthropic:claude-sonnet-5-5`, `openai:gpt
 - **Visuals**: explanations can include a small diagram (the AI describes boxes and arrows, the app draws them) and a picture from the best-matching Wikipedia article. The browser sends the search phrase to Wikipedia when a node is opened. Nodes made before this feature get visuals after "Regenerate explanation".
 - **Side panel**: drag its inner edge to resize it, or use the header button to move it to the other side. Both are remembered in this browser.
 - **Regenerate**: replace a node's explanation or its children. "Switch back" in the canvas restores the previous version (until the next change or a page reload).
+- **Token use**: with `npm run dev`, the canvas shows how many tokens the tree has used and roughly what they cost. Cancelled and failed calls are not counted. A production build neither sends nor shows this.
 - **Saving**: every change is written to localStorage as it happens. Below 768px wide the canvas is replaced by the side panel's list of children.
 
 The API routes (`POST /api/tree`, `/api/expand`, `/api/explain`) stream NDJSON events: each child is previewed once its title and summary are complete, then validated with Zod when finished; an invalid child is dropped and logged rather than failing the expansion.

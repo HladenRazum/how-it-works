@@ -3,6 +3,7 @@ import { EXPLANATION_STYLES } from "@/lib/ai/prompts";
 import { providerFromEnv } from "@/lib/ai/providers";
 import { ndjsonResponse } from "@/lib/ai/streaming";
 import type { ModelProvider } from "@/lib/ai/types";
+import { withUsage } from "@/lib/ai/usage";
 import { LearningLevel, RequestedMode } from "@/lib/schema/node";
 
 /** Request bodies of the streaming API routes, checked on the server. */
@@ -76,5 +77,6 @@ export function streamWithProvider(run: (provider: ModelProvider) => AsyncGenera
       })(),
     );
   }
-  return ndjsonResponse(run(provider));
+  const showUsage = process.env.NODE_ENV === "development";
+  return ndjsonResponse(showUsage ? withUsage(provider, run) : run(provider));
 }

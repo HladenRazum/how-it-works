@@ -2,7 +2,7 @@
 @import "@xyflow/react/dist/style.css";
 
 /* Design tokens from the MVP walkthrough: quiet canvas, blue for "you are here",
-   orange for "just arrived", the root as the one dark node. */
+   orange for "just arrived", yellow for the logo and the user's question. */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#ffffff, #0e1014);
@@ -16,6 +16,10 @@
   --accbg: light-dark(#eceffe, #1d2346);
   --hot: light-dark(#ff5a2a, #ff7a52);
   --hotbg: light-dark(#fff0ea, #3a1f16);
+  /* The yellow is the same in both themes, so text on it is always dark. */
+  --sun: #ffd233;
+  --sunink: #1d1a0b;
+  --sunline: light-dark(#a16207, #ffd233);
 }
 
 /* A theme picked with the header button overrides the operating system's. */
@@ -38,6 +42,9 @@
   --color-accbg: var(--accbg);
   --color-hot: var(--hot);
   --color-hotbg: var(--hotbg);
+  --color-sun: var(--sun);
+  --color-sunink: var(--sunink);
+  --color-sunline: var(--sunline);
   --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
   --font-display: "Schibsted Grotesk", "Inter Variable", system-ui, sans-serif;
 }

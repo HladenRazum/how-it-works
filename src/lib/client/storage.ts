@@ -1,3 +1,4 @@
+import type { UsageEvent } from "@/lib/ai/events";
 import { Tree } from "@/lib/schema/node";
 
 /**
@@ -71,8 +72,46 @@ export function saveTree(tree: Tree): boolean {
 
 export function deleteTree(id: string) {
   localStorage.removeItem(TREE_KEY + id);
+  localStorage.removeItem(USAGE_KEY + id);
   for (const d of ["LR", "TB"]) localStorage.removeItem(`hiw:moves:${id}:${d}`);
   writeIndex(readIndex().filter((t) => t.id !== id));
+}
+
+const USAGE_KEY = "hiw:usage:";
+
+/** Tokens used by all AI calls for one tree. Kept apart from the tree, so undoing a change doesn't undo what it cost. */
+export interface TreeUsage {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  /** Null once any call had an unknown price, since the total would be wrong. */
+  costUsd: number | null;
+}
+
+export function loadUsage(treeId: string): TreeUsage | null {
+  try {
+    return JSON.parse(localStorage.getItem(USAGE_KEY + treeId) ?? "null") as TreeUsage | null;
+  } catch {
+    return null;
+  }
+}
+
+/** Adds one AI call to a tree's total and returns the new total. */
+export function addUsage(treeId: string, call: UsageEvent): TreeUsage {
+  const before = loadUsage(treeId) ?? { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
+  const costUsd = before.costUsd === null || call.costUsd === null ? null : before.costUsd + call.costUsd;
+  const total: TreeUsage = {
+    calls: before.calls + 1,
+    inputTokens: before.inputTokens + call.inputTokens,
+    outputTokens: before.outputTokens + call.outputTokens,
+    costUsd,
+  };
+  try {
+    localStorage.setItem(USAGE_KEY + treeId, JSON.stringify(total));
+  } catch {
+    // Only a development aid, so a full storage is not worth an error here.
+  }
+  return total;
 }
 
 const DRAWER_KEY = "hiw:drawer";

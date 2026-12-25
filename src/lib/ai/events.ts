@@ -18,6 +18,15 @@ export interface ChildPreview {
   summary: string;
 }
 
+/** What one AI call used. Only sent in development. */
+export interface UsageEvent {
+  type: "usage";
+  inputTokens: number;
+  outputTokens: number;
+  /** Estimated, or null when the model's price is not known. */
+  costUsd: number | null;
+}
+
 export type TreeEvent =
   /** The root as far as it has arrived; repeats as its text grows. */
   | { type: "root_partial"; root: Partial<GeneratedNode> }
@@ -25,17 +34,20 @@ export type TreeEvent =
   | { type: "root"; root: GeneratedNode; metadata: GenerationMetadata }
   | ChildEvents
   | { type: "done"; strategy: string; childCount: number }
+  | UsageEvent
   | ErrorEvent;
 
 export type ExpandEvent =
   | { type: "mode"; mode: DecompositionMode; reason: string; metadata: GenerationMetadata }
   | ChildEvents
   | { type: "done"; mode: DecompositionMode; reason: string; childCount: number }
+  | UsageEvent
   | ErrorEvent;
 
 export type ExplainEvent =
   | { type: "partial"; content: Partial<LevelContent> }
   | { type: "done"; content: LevelContent; metadata: GenerationMetadata }
+  | UsageEvent
   | ErrorEvent;
 
 type ChildEvents =

@@ -6,7 +6,7 @@ import { APPLY_SAVED_THEME } from '@/lib/theme';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'How It Works',
+  title: 'How It Works?',
   description: 'Understand anything, one concept at a time.',
 };
 

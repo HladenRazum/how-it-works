@@ -11,18 +11,22 @@ import { Logo } from "@/components/Logo";
 import type { CardNode, CardState } from "@/components/NodeCard";
 import { SidePanel } from "@/components/SidePanel";
 import { type FitRequest, TreeCanvas } from "@/components/TreeCanvas";
+import { UsageBadge } from "@/components/UsageBadge";
 import type { ChildPreview, ExpandEvent, ExplainEvent, TreeEvent } from "@/lib/ai/events";
-import { type Direction, layoutTree } from "@/lib/client/layout";
+import { type Direction, layoutTree, NODE_HEIGHT, ROOT_WIDTH } from "@/lib/client/layout";
 import { postStream } from "@/lib/client/ndjson";
 import {
+  addUsage,
   type DrawerSettings,
   loadDrawer,
   loadMoves,
   loadTree,
+  loadUsage,
   type Moves,
   saveDrawer,
   saveMoves,
   saveTree,
+  type TreeUsage,
 } from "@/lib/client/storage";
 import type {
   GeneratedNode,
@@ -65,6 +69,8 @@ interface ExplainJob {
   controller: AbortController;
 }
 
+const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function Workspace({ id, topic, level: initialLevel }: { id: string; topic?: string; level: LearningLevel }) {
@@ -85,6 +91,7 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
   const [fit, setFit] = useState<FitRequest>({ key: 0, ids: [] });
   const [undo, setUndo] = useState<{ tree: Tree; label: string } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [usage, setUsage] = useState<TreeUsage | null>(() => loadUsage(id));
   const [provider, setProvider] = useState<string | null>(null);
 
   const level: LearningLevel = tree?.learning_level ?? initialLevel;
@@ -186,6 +193,9 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
               window.history.replaceState(null, "", `/tree/${id}`);
               refit();
               break;
+            case "usage":
+              setUsage(addUsage(id, event));
+              break;
             case "error":
               throw new Error(event.message);
           }
@@ -266,6 +276,9 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
             case "done":
               updateJob(() => null);
               break;
+            case "usage":
+              setUsage(addUsage(id, event));
+              break;
             case "error":
               throw new Error(event.message);
           }
@@ -276,7 +289,7 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
         updateJob((j) => ({ ...j, status: "error", error: message, retry: () => void expand(nodeId, mode) }));
       }
     },
-    [mutate, startJob, updateJob],
+    [id, mutate, startJob, updateJob],
   );
 
   // --- explain ------------------------------------------------------------------
@@ -308,14 +321,15 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
           else if (event.type === "done") {
             mutate((t) => setContent(t, nodeId, lvl, event.content));
             set(null);
-          } else throw new Error(event.message);
+          } else if (event.type === "usage") setUsage(addUsage(id, event));
+          else throw new Error(event.message);
         }
       } catch (err) {
         if (signal.aborted) return;
         set({ ...start, error: err instanceof Error ? err.message : String(err) });
       }
     },
-    [mutate],
+    [id, mutate],
   );
 
   // --- effects -----------------------------------------------------------------
@@ -465,7 +479,7 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
         else if (newIds.has(nodeId)) state = "new";
         cards.push(
           card(nodeId, {
-            title: n.title,
+            title: n.parent_id === null ? tree.topic : n.title,
             summary: text?.summary ?? "",
             isRoot: n.parent_id === null,
             state,
@@ -495,7 +509,7 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
     } else if (job) {
       cards.push(
         card("draft-root", {
-          title: draftRoot?.title ?? (topic || "…"),
+          title: topic || draftRoot?.title || "…",
           summary: draftRoot?.summary ?? "",
           isRoot: true,
           state: "streaming",
@@ -503,7 +517,24 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
       );
     }
 
-    const positions = layoutTree(cards, links, direction);
+    const positions = layoutTree(
+      cards.map((c) => ({ id: c.id, width: c.data.isRoot ? ROOT_WIDTH : undefined })),
+      links,
+      direction,
+    );
+    // The root's height depends on the question. Pin the side facing its children, so extra height never covers them:
+    // left to right, its middle stays put; top to bottom, its bottom edge does.
+    const root = cards.find((c) => c.data.isRoot);
+    if (root) {
+      const corner = positions[root.id];
+      if (direction === "LR") {
+        root.origin = [0, 0.5];
+        positions[root.id] = { x: corner.x, y: corner.y + NODE_HEIGHT / 2 };
+      } else {
+        root.origin = [0.5, 1];
+        positions[root.id] = { x: corner.x + ROOT_WIDTH / 2, y: corner.y + NODE_HEIGHT };
+      }
+    }
     // A dragged node takes its whole branch along, so add up the moves of the node and everything above it.
     const parentOf = new Map(links.map((l) => [l.target, l.source]));
     const shift = new Map<string, { x: number; y: number }>();
@@ -635,6 +666,7 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
       >
         <div className="relative hidden min-h-0 bg-panel md:block">
           <TreeCanvas nodes={nodes} edges={edges} onSelect={select} onMove={moveBranch} fit={fit} />
+          {IS_DEVELOPMENT && usage && <UsageBadge usage={usage} />}
           {(job || undo || saveFailed) && (
             <div className="absolute bottom-3.5 left-4 flex flex-col items-start gap-2">
               {saveFailed && (
