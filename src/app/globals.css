@@ -18,6 +18,14 @@
   --hotbg: light-dark(#fff0ea, #3a1f16);
 }
 
+/* A theme picked with the header button overrides the operating system's. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-ink: var(--ink);

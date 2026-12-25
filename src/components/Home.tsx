@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { browser } from "react-dom";
 import { LevelSwitch } from "@/components/LevelSwitch";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/Logo";
 import { deleteTree, listTrees, type TreeSummary } from "@/lib/client/storage";
 import type { LearningLevel } from "@/lib/schema/node";
@@ -46,6 +47,8 @@ export function Home() {
     <div className="flex min-h-screen flex-col">
       <header className="flex h-[52px] items-center gap-3.5 border-b border-line bg-card px-4">
         <Logo />
+        <div className="flex-1" />
+        <ThemeToggle />
       </header>
       <main className="flex flex-1 flex-col items-center bg-[radial-gradient(ellipse_at_50%_0,var(--accbg),transparent_60%)] px-5 pb-16 pt-16 sm:pt-[70px]">
         <h1 className="mb-2.5 text-center font-display text-4xl font-extrabold leading-[1.05] sm:text-[46px]">

@@ -5,6 +5,7 @@ import { ArrowDownUp, ArrowLeftRight, LayoutGrid, Loader2, Plus, RotateCcw, Squa
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LevelSwitch } from "@/components/LevelSwitch";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/Logo";
 import type { CardNode, CardState } from "@/components/NodeCard";
 import { SidePanel } from "@/components/SidePanel";
@@ -584,6 +585,7 @@ export function Workspace({ id, topic, level: initialLevel }: { id: string; topi
         >
           {direction === "LR" ? <ArrowDownUp className="h-4 w-4" /> : <ArrowLeftRight className="h-4 w-4" />}
         </button>
+        <ThemeToggle />
         <Link
           href="/"
           className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-line2 bg-card px-3 font-semibold text-ink no-underline"
